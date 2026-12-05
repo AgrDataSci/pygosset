@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+message: "If you use pygosset, please cite the R package gosset, which it ports, and this software."
+title: "pygosset: tools for data analysis in experimental agriculture in Python"
+version: 2.0.1.0
+license: MIT
+repository-code: "https://github.com/AgrDataSci/pygosset"
+authors:
+  - family-names: de Sousa
+    given-names: Kauê
+    orcid: "https://orcid.org/0000-0002-7571-7845"
+keywords: [tricot, rankings, Plackett-Luce, on-farm trials, maniva, Python]
+references:
+  - type: article
+    title: "gosset: An R package for analysis and synthesis of ranking data in agricultural experimentation"
+    authors:
+      - family-names: de Sousa
+        given-names: Kauê
+      - family-names: Brown
+        given-names: David
+      - family-names: Steinke
+        given-names: Jonathan
+      - family-names: van Etten
+        given-names: Jacob
+    journal: "SoftwareX"
+    volume: 22
+    start: 101402
+    year: 2023
+    doi: "10.1016/j.softx.2023.101402"
