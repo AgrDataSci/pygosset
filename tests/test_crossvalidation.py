@@ -53,7 +53,24 @@ def test_glm_estimates_match_r(ref):
     d = airquality().dropna().reset_index(drop=True)
     idx = np.resize([1, 2, 3], len(d))
     cv = crossvalidation("Temp ~ Wind", data=d, k=3, folds=idx, family=sm.families.Poisson())
-    same(cv["raw"]["estimators"], ref["cv_gnm"], atol=1e-5)
+    # gosset 2.0.1 refits the GLM on each test fold (.refit_glm misspells
+    # `constrain`); the port evaluates the training fit on the test fold, as
+    # computed in R with glm() and dpois() in cv_gnm_fixed
+    same(cv["raw"]["estimators"], ref["cv_gnm_fixed"], atol=1e-6)
+
+
+def test_held_out_glm_log_likelihood_uses_the_training_fit():
+    d = airquality().dropna().reset_index(drop=True)
+    idx = np.resize([1, 2, 3], len(d))
+    cv = crossvalidation("Temp ~ Wind", data=d, k=3, folds=idx, family=sm.families.Poisson())
+    m = cv["raw"]["models"][0]
+    test = d[idx == 1]
+    mu = np.exp(m.res.params["Intercept"] + m.res.params["Wind"] * test["Wind"])
+    from scipy.stats import poisson
+    assert m.loglik(test) == pytest.approx(poisson.logpmf(test["Temp"], mu).sum())
+    # refitting on the test fold would give a higher log-likelihood
+    refit = type(m)("Temp ~ Wind", test.reset_index(drop=True), family=sm.families.Poisson())
+    assert refit.loglik() > m.loglik(test)
 
 
 @pytest.fixture(scope="module")
@@ -75,8 +92,13 @@ def test_kendalls_tau_is_computed_on_held_out_data(beans_cv):
 
 def test_tree_estimates_match_r(beans_cv, ref):
     d, folds, cv = beans_cv
+    # AIC and the log-likelihood of each test fold agree with gosset
+    same(cv["raw"]["estimators"], ref["cv_beans"], atol=1e-4,
+         cols=["AIC", "deviance", "logLik"])
+    # the null log-likelihood is that of the test fold, not of the training
+    # data as in gosset 2.0.1, so the pseudo R-squared follow cv_beans_fixed
     cols = ["AIC", "deviance", "logLik", "logLikNull", "MaxLik", "CraggUhler", "McFadden"]
-    same(cv["raw"]["estimators"], ref["cv_beans"], atol=1e-4, cols=cols)
+    same(cv["raw"]["estimators"], ref["cv_beans_fixed"], atol=1e-4, cols=cols)
 
 
 def test_kendalls_tau_pairs_each_ranking_with_its_own_prediction(beans_cv):

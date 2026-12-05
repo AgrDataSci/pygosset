@@ -126,18 +126,25 @@ def AIC(object, newdata=None, **kwargs):
 def pseudoR2(object, newdata=None):
     """Pseudo R-squared of a model (``pseudoR2`` in gosset).
 
-    Returns logLik, logLikNull, MaxLik, CraggUhler and McFadden. For a
-    Plackett-Luce tree the null log-likelihood is that of the root node,
-    also with new data, as in gosset.
+    Returns logLik, logLikNull, MaxLik, CraggUhler and McFadden. With
+    ``newdata`` both log-likelihoods are those of the new data: the fitted
+    model and the null model (equal worths) evaluated on it.
+
+    Notes
+    -----
+    gosset 2.0.1 takes the null log-likelihood of a tree from the training
+    data also when ``newdata`` is given, which mixes two samples. This port
+    uses the null log-likelihood of ``newdata``.
     """
     if isinstance(object, PLTree):
-        LLNull = object.model(1).null_loglik
         if newdata is None:
             n = len(object.data)
             LL = object.deviance() / -2
+            LLNull = object.model(1).null_loglik
         else:
             n = len(newdata)
             LL = deviance(object, newdata=newdata) / -2
+            LLNull = _null_loglik(object, newdata)
         return _getpseudoR2(LLNull, LL, n)
     if isinstance(object, _GLMWrapper):
         null = object.null()
@@ -153,6 +160,17 @@ def pseudoR2(object, newdata=None):
     if isinstance(object, PlackettLuceModel):
         return _getpseudoR2(object.null_loglik, object.loglik, len(object.rankings))
     raise TypeError("unsupported model")
+
+
+def _null_loglik(tree, newdata):
+    """Log-likelihood of the rankings in ``newdata`` with equal worths."""
+    from pyplackettluce import PlackettLuce
+    from pyplackettluce.pltree import _parse_formula
+
+    nd = newdata[0] if isinstance(newdata, (list, tuple)) else newdata
+    lhs, _ = _parse_formula(tree.formula, nd)
+    G = GroupedRankings.from_column(nd[lhs].reset_index(drop=True))
+    return float(PlackettLuce(G, npseudo=0, maxit=0, na_action="omit").null_loglik)
 
 
 def akaike_weights(object):
@@ -189,19 +207,44 @@ class _GLMWrapper:
         cols = [c for c in cols if c in data.columns]
         return data.dropna(subset=cols)
 
-    def refit(self, newdata):
-        # gosset refits the model on the new data (.refit_glm in R)
-        return _GLMWrapper(self.formula, newdata, self.family, **self.kwargs)
+    @property
+    def df(self):
+        """Number of parameters, as ``attr(logLik(model), "df")`` in R."""
+        return int(self.res.df_model) + 1 + (1 if self._has_scale() else 0)
+
+    def loglik(self, newdata=None):
+        """Log-likelihood of the training data, or of ``newdata`` under the
+        fitted model with its coefficients and dispersion held fixed."""
+        if newdata is None:
+            return float(self.res.llf)
+        from patsy import dmatrices
+
+        d = self.prepare(newdata)
+        y = dmatrices(self.formula, d, return_type="dataframe")[0].to_numpy(float)
+        y = y[:, 0] if y.shape[1] == 1 else y
+        mu = np.asarray(self.res.predict(d), float)
+        # dispersion as in R's logLik.glm: deviance / n of the training fit
+        scale = self.res.deviance / self.nobs if self._has_scale() else 1.0
+        return float(self.family.loglike(y, mu, scale=scale))
 
     def AIC(self, newdata=None):
-        r = self.res if newdata is None else self.refit(newdata).res
-        return float(r.aic)
+        """AIC of the training fit, or -2 log-likelihood of ``newdata`` under
+        the fitted model plus twice its number of parameters.
+
+        gosset 2.0.1 means to hold the coefficients fixed on new data but
+        misspells the argument (``contrain``), so gnm refits the model on
+        the new data. This port evaluates the fitted model on it.
+        """
+        if newdata is None:
+            return float(self.res.aic)
+        return -2 * self.loglik(newdata) + 2 * self.df
 
     def deviance(self, newdata=None):
+        """Deviance of the training fit, or -2 log-likelihood of ``newdata``
+        under the fitted model (AIC minus twice the parameters, as gosset)."""
         if newdata is None:
             return float(self.res.deviance)
-        r = self.refit(newdata).res
-        return float(r.aic - 2 * (r.df_model + 1 + (1 if self._has_scale() else 0)))
+        return -2 * self.loglik(newdata)
 
     def _has_scale(self):
         name = type(self.family).__name__
@@ -253,7 +296,11 @@ def crossvalidation(formula, data, k=10, folds=None, seed=None, **kwargs):
     -----
     gosset 2.0.1 pairs the predicted and observed rankings in a different
     order when it computes Kendall tau for trees, which misaligns them.
-    This port pairs each observed ranking with its own prediction.
+    This port pairs each observed ranking with its own prediction. Held-out
+    AIC, deviance and pseudo R-squared evaluate the model fitted on the
+    training folds on the test fold, with the null log-likelihood of the
+    test fold, where gosset 2.0.1 refits GLMs on the test fold and takes the
+    null log-likelihood of trees from the training data.
     """
     data = data.reset_index(drop=True)
     n_input = len(data)

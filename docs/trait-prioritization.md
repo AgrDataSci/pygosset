@@ -70,7 +70,11 @@ ax.figure.tight_layout()
 ## Rainfall and yield
 
 Total rainfall in the 45 days after planting, from CHIRPS, explains the
-yield rankings. The Plackett-Luce tree splits the farms by it.
+yield rankings. The Plackett-Luce tree splits the farms by it. For a new
+trial, fetch rainfall for each plot from its planting date with
+[environment-data](https://github.com/AgrDataSci/environment-data), the
+environment layer of maniva, and read it with
+`pyclimatrends.from_environment_data()`.
 
 ```python
 rain = rainfall(nicabean_chirps(),

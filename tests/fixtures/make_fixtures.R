@@ -139,6 +139,34 @@ write.csv(airquality, "tests/fixtures/airquality.csv", row.names = FALSE)
 out$cv_gnm = df(cvg$raw$estimators)
 out$cv_gnm_coeffs = df(cvg$coeffs)
 
+# Held-out estimators computed correctly, for the fixes in pygosset:
+# the model fitted on the training folds is evaluated on the test fold
+# (gosset 2.0.1 refits GLMs on the test fold, as .refit_glm misspells
+# `constrain`), and the null log-likelihood of trees is that of the test
+# fold (gosset 2.0.1 takes it from the training data).
+heldout = function(LL, LLNull, df, n) {
+  cbind(data.frame(AIC = -2 * LL + 2 * df, deviance = -2 * LL),
+        gosset:::.getpseudoR2(LLNull, LL, n))
+}
+out$cv_gnm_fixed = df(do.call(rbind, lapply(1:3, function(i) {
+  train = d[idx != i, ]
+  test = d[idx == i, ]
+  m = glm(Temp ~ Wind, family = poisson(), data = train)
+  m0 = glm(Temp ~ 1, family = poisson(), data = train)
+  LL = sum(dpois(test$Temp, predict(m, newdata = test, type = "response"), log = TRUE))
+  LL0 = sum(dpois(test$Temp, predict(m0, newdata = test, type = "response"), log = TRUE))
+  heldout(LL, LL0, attr(logLik(m), "df"), nrow(test))
+})))
+out$cv_beans_fixed = df(do.call(rbind, lapply(seq_len(max(folds)), function(i) {
+  train = db[folds != i, ]
+  test = db[folds == i, ]
+  tree = pltree(Gb ~ maxTN, data = train, minsize = 100)
+  df_tree = attr(logLik(tree), "df")
+  LL = -(AIC(tree, newdata = test) - 2 * df_tree) / 2
+  LL0 = suppressWarnings(PlackettLuce(test$Gb, npseudo = 0, maxit = 0))$null.loglik
+  heldout(LL, LL0, df_tree, nrow(test))
+})))
+
 # small examples ---------------------------------------------------------------
 Rlr = as.rankings(matrix(c(1, 2, 3, 2, 1, 3, 1, 3, 2, 3, 1, 2, 2, 3, 1, 1, 2, 3, 3, 2, 1,
                            2, 1, 3), ncol = 3, byrow = TRUE,

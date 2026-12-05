@@ -69,7 +69,12 @@ All 27 exported functions of gosset 2.0.1 are ported.
 - Plots use matplotlib, with RdBu for log-worths, instead of ggplot2.
 - Random draws use NumPy, so bootstraps, permutations and random folds differ from R for the same seed.
 - Generalised linear models in `crossvalidation` use statsmodels instead of gnm.
-- Three bugs of gosset 2.0.1 are fixed here and described in the docstrings. `crossvalidation` pairs each observed ranking with its own prediction for Kendall tau, `btpermute` keeps the items that never play first, and `regret(tree, bootstrap=False)` returns the point estimates instead of an error.
+- Five bugs of gosset 2.0.1 are fixed here and described in the docstrings, and reported in [AgrDataSci/gosset](https://github.com/AgrDataSci/gosset/issues) to be fixed in R.
+  - `crossvalidation` pairs each observed ranking with its own prediction for Kendall tau.
+  - `AIC` and `deviance` of a GLM on new data evaluate the fitted model on the new data. gosset refits it there.
+  - `pseudoR2` of a tree on new data takes the null log-likelihood of the new data, not of the training data.
+  - `btpermute` keeps the items that never play first.
+  - `regret(tree, bootstrap=False)` returns the point estimates instead of an error.
 
 ## Validation
 
