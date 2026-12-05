@@ -4,7 +4,10 @@
 # and stores the values the Python tests compare. Run from the repository
 # root with R and the packages gosset, PlackettLuce, climatrends, gnm,
 # BradleyTerry2 and jsonlite installed:
-#   Rscript tests/fixtures/make_fixtures.R
+#   Rscript tests/fixtures/make_fixtures.R path/to/gosset
+#
+# The argument is a clone of https://github.com/AgrDataSci/gosset, for the
+# CHIRPS data of vignette 1 (vignettes/nicabean_chirps.rda).
 
 suppressPackageStartupMessages({
   library(gosset)
@@ -39,7 +42,9 @@ kendall$trait = traits[-baseline]
 out$v1_kendall = df(kendall)
 mod = lapply(R, PlackettLuce)
 out$v1_coef = lapply(mod, function(m) unname(coef(m)))
-load("/home/claude/ref/gosset/vignettes/nicabean_chirps.rda")
+gosset_src = commandArgs(trailingOnly = TRUE)[1]
+if (is.na(gosset_src)) gosset_src = "../gosset"
+load(file.path(gosset_src, "vignettes", "nicabean_chirps.rda"))
 newnames = dimnames(chirps)[[2]]
 newnames = gsub("chirps-v2.0.", "", newnames)
 newnames = gsub("[.]", "-", newnames)

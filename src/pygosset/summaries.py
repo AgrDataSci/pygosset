@@ -157,6 +157,11 @@ def regret(object, values=None, items=None, group=None, node_weights=None, boots
         confidence intervals). NumPy and R draw different samples.
     normalize : bool
         Rescale worth, worst regret and regret to sum to one.
+
+    Notes
+    -----
+    In gosset 2.0.1 ``bootstrap=False`` with a tree stops with an error.
+    Here it returns the point estimates.
     """
     rng = np.random.default_rng(seed)
     if isinstance(object, pd.DataFrame):

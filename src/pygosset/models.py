@@ -248,6 +248,12 @@ def crossvalidation(formula, data, k=10, folds=None, seed=None, **kwargs):
     dict with ``coeffs`` (the fold estimates averaged with weights by fold
     size; AIC, deviance and log-likelihoods are summed) and ``raw``
     (estimators per fold, folds, models and data).
+
+    Notes
+    -----
+    gosset 2.0.1 pairs the predicted and observed rankings in a different
+    order when it computes Kendall tau for trees, which misaligns them.
+    This port pairs each observed ranking with its own prediction.
     """
     data = data.reset_index(drop=True)
     n_input = len(data)
@@ -498,6 +504,12 @@ def btpermute(contests, predictors, n_iterations=15, seed=None):
         the same categories.
     predictors : DataFrame
         One row per observation.
+
+    Notes
+    -----
+    gosset 2.0.1 takes the items from the first player only and indexes
+    them by code, which drops contests and items that never play first.
+    This port uses every item of both players.
     n_iterations : int
         Permutations per step.
     seed : int, optional

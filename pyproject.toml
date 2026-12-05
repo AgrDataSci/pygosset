@@ -10,13 +10,14 @@ readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
 authors = [{ name = "Kauê de Sousa", email = "desousa.kaue@gmail.com" }]
-dependencies = ["numpy>=1.22", "scipy>=1.8", "pandas>=1.4", "pyplackettluce>=0.4.5"]
+dependencies = ["numpy>=1.22", "scipy>=1.8", "pandas>=1.4", "pyplackettluce @ git+https://github.com/AgrDataSci/pyPlackettLuce"]
 keywords = ["tricot", "rankings", "Plackett-Luce", "on-farm trials", "crop variety", "maniva"]
 
 [project.optional-dependencies]
 plot = ["matplotlib>=3.5"]
 glm = ["statsmodels>=0.13"]
-test = ["pytest", "matplotlib", "statsmodels"]
+test = ["pytest", "matplotlib", "statsmodels",
+        "pyclimatrends @ git+https://github.com/AgrDataSci/pyclimatrends"]
 
 [project.urls]
 Homepage = "https://github.com/AgrDataSci/pygosset"
