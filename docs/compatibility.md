@@ -44,7 +44,7 @@ Compared with the v2.0.1 release, results change where #49 changed them in R: he
 | Held-out log-likelihood of gaussian, Gamma and inverse gaussian GLMs | dispersion re-estimated from the residuals of the new data | dispersion of the training fit | a held-out likelihood evaluates the fitted model, dispersion included; re-estimating it on the test fold is optimistic. Poisson and binomial agree. With `Temp ~ Wind` on airquality, AIC per fold differs by 1 to 2.5 |
 | `kendallTau_permute()` when a permuted difference equals the observed one | dropped if it rounds below the observed value | counted, with a tolerance of 1e-12 | the test is `>=`; tau takes discrete values, so exact ties are common |
 
-Both are reported to gosset to be settled in R.
+Both are reported in [AgrDataSci/gosset#50](https://github.com/AgrDataSci/gosset/issues/50), with a bug that stops `btpermute()` in R when `predictors` has one column. pygosset handles one column.
 
 ## Random numbers
 
