@@ -132,9 +132,10 @@ def pseudoR2(object, newdata=None):
 
     Notes
     -----
-    gosset 2.0.1 takes the null log-likelihood of a tree from the training
-    data also when ``newdata`` is given, which mixes two samples. This port
-    uses the null log-likelihood of ``newdata``.
+    gosset 2.0.1 took the null log-likelihood of a tree from the training
+    data also when ``newdata`` was given, which mixed two samples. Both
+    gosset (since #49) and this port use the null log-likelihood of
+    ``newdata``.
     """
     if isinstance(object, PLTree):
         if newdata is None:
@@ -170,7 +171,11 @@ def _null_loglik(tree, newdata):
     nd = newdata[0] if isinstance(newdata, (list, tuple)) else newdata
     lhs, _ = _parse_formula(tree.formula, nd)
     G = GroupedRankings.from_column(nd[lhs].reset_index(drop=True))
-    return float(PlackettLuce(G, npseudo=0, maxit=0, na_action="omit").null_loglik)
+    # null.loglik does not depend on the fit; suppress the warning due to
+    # fixing maxit, as gosset does
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return float(PlackettLuce(G, npseudo=0, maxit=0, na_action="omit").null_loglik)
 
 
 def akaike_weights(object):
@@ -231,9 +236,12 @@ class _GLMWrapper:
         """AIC of the training fit, or -2 log-likelihood of ``newdata`` under
         the fitted model plus twice its number of parameters.
 
-        gosset 2.0.1 means to hold the coefficients fixed on new data but
-        misspells the argument (``contrain``), so gnm refits the model on
-        the new data. This port evaluates the fitted model on it.
+        gosset 2.0.1 refitted the model on the new data, because it
+        misspelled ``constrain``. gosset (since #49) and this port evaluate
+        the fitted model on the new data. For families with a dispersion
+        parameter (gaussian, Gamma, inverse gaussian) this port keeps the
+        dispersion of the training fit, a held-out predictive likelihood,
+        while gosset estimates it from the residuals of the new data.
         """
         if newdata is None:
             return float(self.res.aic)
@@ -284,7 +292,8 @@ def crossvalidation(formula, data, k=10, folds=None, seed=None, **kwargs):
         Fold of each row of ``data`` (1 to k), or a list of the training
         rows (0-based) of each fold.
     seed : int, optional
-        Seed for random folds. R and NumPy draw different folds.
+        Seed for random folds. The folds come from R's generator, so they
+        equal those of R for the same seed.
 
     Returns
     -------
@@ -294,13 +303,12 @@ def crossvalidation(formula, data, k=10, folds=None, seed=None, **kwargs):
 
     Notes
     -----
-    gosset 2.0.1 pairs the predicted and observed rankings in a different
-    order when it computes Kendall tau for trees, which misaligns them.
-    This port pairs each observed ranking with its own prediction. Held-out
-    AIC, deviance and pseudo R-squared evaluate the model fitted on the
-    training folds on the test fold, with the null log-likelihood of the
-    test fold, where gosset 2.0.1 refits GLMs on the test fold and takes the
-    null log-likelihood of trees from the training data.
+    Each observed ranking is paired with its own prediction for Kendall
+    tau. Held-out AIC, deviance and pseudo R-squared evaluate the model
+    fitted on the training folds on the test fold, with the null
+    log-likelihood of the test fold. gosset 2.0.1 misaligned the rankings,
+    refitted GLMs on the test fold and took the null log-likelihood of trees
+    from the training data; gosset fixed all three in #49.
     """
     data = data.reset_index(drop=True)
     n_input = len(data)
@@ -325,8 +333,12 @@ def crossvalidation(formula, data, k=10, folds=None, seed=None, **kwargs):
     if not isinstance(k, (int, np.integer)) or k < 2 or k > n:
         raise ValueError("k must be an integer between 2 and the number of complete observations")
     if folds is None:
-        rng = np.random.default_rng(seed)
-        folds = rng.permutation(np.resize(np.arange(1, k + 1), n))
+        base = np.resize(np.arange(1, k + 1), n)
+        if seed is not None:
+            from ._rrng import RRNG
+            folds = np.array(RRNG(seed).sample(list(base)))
+        else:
+            folds = np.random.default_rng().permutation(base)
         fold_list = None
     elif isinstance(folds, list) and folds and not np.isscalar(folds[0]):
         fold_list = []
@@ -554,13 +566,15 @@ def btpermute(contests, predictors, n_iterations=15, seed=None):
 
     Notes
     -----
-    gosset 2.0.1 takes the items from the first player only and indexes
-    them by code, which drops contests and items that never play first.
-    This port uses every item of both players.
+    gosset 2.0.1 took the items from the first player only and indexed
+    them by code, which dropped contests and items that never play first.
+    gosset (since #49) and this port index items by the factor levels.
     n_iterations : int
         Permutations per step.
     seed : int, optional
-        NumPy and R draw different permutations from the same seed.
+        The seeds of the iterations and the permutations come from R's
+        generator, so they equal those of R for the same seed, and so does
+        the selection.
     """
     if contests.shape[1] != 5:
         raise ValueError("'contests' should be a data.frame with 5 columns with these variables:\n"
@@ -574,8 +588,12 @@ def btpermute(contests, predictors, n_iterations=15, seed=None):
         raise ValueError("'player1' and 'player2' should be factors with the same levels\n")
     items = [str(c) for c in contests["Item1"].cat.categories]
     ref = items[0]
-    rng = np.random.default_rng(seed)
-    seeds = rng.integers(1, 99999, n_iterations)
+    from ._rrng import RRNG
+    if seed is None:
+        seed = np.random.default_rng().uniform(1, 99999)
+    # set.seed(seed); seeds = as.integer(runif(n.iterations, 1, 99999))
+    g = RRNG(int(seed))
+    seeds = (1 + 99998 * g.runif(n_iterations)).astype(int)
     predictors = predictors.reset_index(drop=True)
     nvar = predictors.shape[1]
     orig = list(predictors.columns)
@@ -594,8 +612,9 @@ def btpermute(contests, predictors, n_iterations=15, seed=None):
         _message(f"Selecting variable #{l + 1}...\n")
         winners = []
         for j in range(n_iterations):
-            prng = np.random.default_rng(int(seeds[j]))
-            perm = dat.iloc[prng.permutation(len(dat))].reset_index(drop=True)
+            # set.seed(seeds[j]); sample(rownames(predictors))
+            order = np.array(RRNG(int(seeds[j])).sample_int(len(dat)), dtype=int) - 1
+            perm = dat.iloc[order].reset_index(drop=True)
             perm.columns = PV
             datp = pd.concat([dat, perm], axis=1)
             devs = dict(devl)
@@ -611,9 +630,14 @@ def btpermute(contests, predictors, n_iterations=15, seed=None):
         if len(covariates) == nvar:
             break
     selected = [orig[V.index(c)] for c in covariates]
-    _message("Selected " + ", ".join(selected) + "\n")
+    if selected:
+        _message("Selected " + ", ".join(selected) + "\n")
+        formula = " + ".join(f"~.. + {s}[ObsID] * items[..]" for s in selected)
+    else:
+        # a permuted variable came first: the model without covariates
+        _message("No variable selected, a permuted variable came first\n")
+        formula = "~.."
     final = _bt_fit(contests, predictors, selected, items, ref)
-    formula = " + ".join(f"~.. + {s}[ObsID] * items[..]" for s in selected)
     return {"model": final, "formula": formula, "selected": selected, "seeds": list(seeds),
             "deviances": deviances}
 
@@ -634,11 +658,18 @@ def bayes_boot(data, statistic=np.mean, n1=1000, n2=1000, seed=None, rng=None):
 def resample(object, k=5, bootstrap=False, seed=None, **kwargs):
     """Item estimates from models refitted on k subsets of the rankings
     (``resample`` in gosset). With ``bootstrap``, Bayesian bootstrap of
-    the estimates of each item."""
+    the estimates of each item. With ``seed``, the folds come from R's
+    generator and equal those of R; the Bayesian bootstrap draws from NumPy
+    and differs from R."""
     rng = np.random.default_rng(seed)
     R = object.rankings
     n = len(R)
-    folds = rng.permutation(np.resize(np.arange(1, k + 1), n))
+    base = np.resize(np.arange(1, k + 1), n)
+    if seed is not None:
+        from ._rrng import RRNG
+        folds = np.array(RRNG(seed).sample(list(base)))
+    else:
+        folds = rng.permutation(base)
     rows = []
     for i in range(1, k + 1):
         m = PlackettLuce(R[np.flatnonzero(folds != i)])

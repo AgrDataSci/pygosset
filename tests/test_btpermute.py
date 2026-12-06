@@ -28,3 +28,4 @@ def test_bradley_terry_model_matches_btm(ref):
     assert m.deviance == pytest.approx(r["deviance"], rel=1e-9)
     assert m.aic == pytest.approx(r["aic"], rel=1e-9)
     assert m.null_deviance == pytest.approx(r["null"], rel=1e-9)
+

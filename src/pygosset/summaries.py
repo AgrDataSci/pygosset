@@ -160,8 +160,8 @@ def regret(object, values=None, items=None, group=None, node_weights=None, boots
 
     Notes
     -----
-    In gosset 2.0.1 ``bootstrap=False`` with a tree stops with an error.
-    Here it returns the point estimates.
+    In gosset 2.0.1 ``bootstrap=False`` with a tree stopped with an error.
+    gosset (since #49) and this port return the point estimates.
     """
     rng = np.random.default_rng(seed)
     if isinstance(object, pd.DataFrame):
@@ -378,6 +378,14 @@ def rowbind(x, y=None):
         for c in f.columns:
             if c not in cols:
                 cols.append(c)
-    out = pd.concat([f.reindex(columns=cols) for f in frames], ignore_index=True)
+    out = pd.concat(frames, ignore_index=True, sort=False)[cols]
+    # keep the type of each column where a missing column adds NA, as R
+    # keeps integer and logical columns with NA
+    for c in cols:
+        kinds = {f[c].dtype.kind for f in frames if c in f.columns}
+        if kinds == {"b"}:
+            out[c] = out[c].astype("boolean")
+        elif kinds <= {"i", "u"} and kinds:
+            out[c] = out[c].astype("Int64")
     out.index = np.arange(1, len(out) + 1)
     return out

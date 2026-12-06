@@ -115,7 +115,8 @@ def kendallTau_bootstrap(x, y, nboot=100, seed=None, **kwargs):
     """Bootstrap of the weighted mean Kendall's tau, resampling rankers
     (``kendallTau_bootstrap`` in gosset). Returns ``nboot`` values.
 
-    NumPy and R draw different samples from the same seed.
+    With ``seed``, the resamples come from R's generator, so they equal
+    those of R for the same seed. Without it they come from NumPy.
     """
     kt = kendallTau(x, y, average=False, **kwargs)
     tau = kt["kendallTau"].to_numpy()
@@ -127,10 +128,16 @@ def kendallTau_bootstrap(x, y, nboot=100, seed=None, **kwargs):
     if m < 2:
         raise ValueError("kendallTau_bootstrap() needs at least two rankings with two or more "
                          "items each")
-    rng = np.random.default_rng(seed)
+    if seed is not None:
+        from ._rrng import RRNG
+        g = RRNG(seed)
+        draw = lambda: np.array(g.sample_int(m, m, replace=True)) - 1  # noqa: E731
+    else:
+        rng = np.random.default_rng()
+        draw = lambda: rng.integers(0, m, m)  # noqa: E731
     out = np.empty(nboot)
     for b in range(nboot):
-        i = rng.integers(0, m, m)
+        i = draw()
         out[b] = np.sum(tau[i] * N[i]) / np.sum(N[i])
     return out
 
@@ -141,6 +148,16 @@ def kendallTau_permute(x, y, split, n_permutations=500, seed=None):
 
     Returns, for each pair of groups, the observed absolute difference in
     tau and the share of permutations with a difference at least as large.
+    ``seed`` gives the permutations of ``set.seed(seed)`` before the call
+    in R, which has no seed argument. Without it they come from NumPy.
+
+    Notes
+    -----
+    Kendall's tau takes discrete values, so permuted differences often
+    equal the observed one exactly. They count towards the p-value
+    (``>=``) up to a tolerance of 1e-12. gosset compares the floating
+    point values directly, so ties that round below the observed value
+    drop out and its p-values can be slightly smaller.
     """
     x = np.asarray(x)
     y = np.asarray(y)
@@ -155,13 +172,18 @@ def kendallTau_permute(x, y, split, n_permutations=500, seed=None):
         return kendallTau(x[sel], y[sel])["kendallTau"].iloc[0]
 
     taus = {g: tau(split == g) for g in groups}
-    rng = np.random.default_rng(seed)
-    perms = [rng.permutation(split) for _ in range(n_permutations)]
+    if seed is not None:
+        from ._rrng import RRNG
+        g = RRNG(seed)
+        perms = [np.array(g.sample(list(split))) for _ in range(n_permutations)]
+    else:
+        rng = np.random.default_rng()
+        perms = [rng.permutation(split) for _ in range(n_permutations)]
     rows = []
     for g1, g2 in combinations(groups, 2):
         obs = abs(taus[g1] - taus[g2])
         diffs = np.array([abs(tau(p == g1) - tau(p == g2)) for p in perms])
-        rows.append((g1, g2, obs, float(np.mean(diffs >= obs))))
+        rows.append((g1, g2, obs, float(np.mean(diffs >= obs - 1e-12))))
     out = pd.DataFrame(rows, columns=["group1", "group2", "observed_diff", "p_value"])
     out.index = np.arange(1, len(out) + 1)
     return out
