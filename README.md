@@ -11,7 +11,7 @@ Tools for data analysis in experimental agriculture in Python. pygosset turns tr
 
 ## A port of the R package gosset
 
-pygosset mirrors the R package [gosset](https://github.com/AgrDataSci/gosset) version 2.0.1. Functions, arguments, defaults and results follow the R package, so R code translates line by line. The tests are those of the R package and its two vignettes, run against values computed in R.
+pygosset mirrors the R package [gosset](https://github.com/AgrDataSci/gosset) version 2.0.1 with the fixes merged after it in [#49](https://github.com/AgrDataSci/gosset/pull/49) (commit f1b1520). Functions, arguments, defaults and results follow the R package, so R code translates line by line. The tests are those of the R package and its two vignettes, run against values computed in R. [docs/compatibility.md](docs/compatibility.md) gives the status of each function.
 
 gosset is the work of **Kauê de Sousa, Jacob van Etten, David Brown, Jonathan Steinke and Joost van Heerwaarden**, with contributions by **Sam Dumble**. Please cite it when you use this package.
 
@@ -67,14 +67,11 @@ All 27 exported functions of gosset 2.0.1 are ported.
 ## How it differs from R
 
 - Plots use matplotlib, with RdBu for log-worths, instead of ggplot2.
-- Random draws use NumPy, so bootstraps, permutations and random folds differ from R for the same seed.
+- With a seed, `pseudo_rank`, `crossvalidation` folds, `btpermute`, `kendallTau_bootstrap`, `kendallTau_permute` and `resample` folds draw from R's generator and reproduce R exactly. Without a seed, and for the Bayesian bootstraps of `regret` and `resample`, draws come from NumPy.
 - Generalised linear models in `crossvalidation` use statsmodels instead of gnm.
-- Five bugs of gosset 2.0.1 are fixed here and described in the docstrings, and reported in [AgrDataSci/gosset#48](https://github.com/AgrDataSci/gosset/issues/48) to be fixed in R.
-  - `crossvalidation` pairs each observed ranking with its own prediction for Kendall tau.
-  - `AIC` and `deviance` of a GLM on new data evaluate the fitted model on the new data. gosset refits it there.
-  - `pseudoR2` of a tree on new data takes the null log-likelihood of the new data, not of the training data.
-  - `btpermute` keeps the items that never play first.
-  - `regret(tree, bootstrap=False)` returns the point estimates instead of an error.
+- Two behaviours differ from gosset on purpose, see [docs/compatibility.md](docs/compatibility.md).
+  - Held-out log-likelihoods of gaussian, Gamma and inverse gaussian GLMs keep the dispersion of the training fit. gosset estimates it from the new data.
+  - `kendallTau_permute` counts permuted differences that equal the observed one, as `>=` asks. gosset drops those that round below it.
 
 ## Validation
 

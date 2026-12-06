@@ -58,3 +58,16 @@ def test_bootstrap_gives_estimates_near_the_inputs():
     x = regret(COEFFS, values="estimate", items="items", group="node", seed=1,
                normalize=False).set_index("items")
     assert x.loc["C", "worth"] == pytest.approx(0.3, abs=0.01)
+
+
+def test_regret_of_a_tree_without_bootstrap_matches_r(ref):
+    # stopped with an error in gosset 2.0.1, fixed in #49
+    from pyplackettluce import pltree
+    from pyplackettluce.datasets import beans
+    from pygosset import rank_tricot
+    from conftest import same
+    b = beans()
+    G = rank_tricot(b, items=[1, 2, 3], input=[4, 5], additional_rank=b.iloc[:, 5:8],
+                    group=True)
+    tree = pltree("G ~ maxTN", data=b.assign(G=list(G)), minsize=100)
+    same(regret(tree, bootstrap=False), ref["regret_nobootstrap"], atol=1e-6)

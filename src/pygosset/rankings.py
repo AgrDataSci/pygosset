@@ -436,8 +436,8 @@ def pseudo_rank(object, seed=21014422):
 
     Items that never appear get a last place in a random sample of
     rankings, of the size of the mean number of times the other items
-    were tested. The R function fixes the seed to 21014422; R and NumPy
-    draw different samples from the same seed.
+    were tested. The sample uses R's generator with the seed gosset fixes,
+    21014422, so it picks the same rankings as in R.
     """
     is_rankings = isinstance(object, Rankings)
     if is_rankings:
@@ -451,8 +451,8 @@ def pseudo_rank(object, seed=21014422):
         return object
     tested = (mat != 0).sum(axis=0)
     tested = int(np.floor(np.mean(np.delete(tested, miss))))
-    rng = np.random.default_rng(seed)
-    s = np.sort(rng.choice(mat.shape[0], tested, replace=False))
+    from ._rrng import RRNG
+    s = np.sort(np.array(RRNG(seed).sample(mat.shape[0], tested), dtype=int) - 1)
     for m in miss:
         for r in s:
             mat[r, m] = mat[r].max() + 1

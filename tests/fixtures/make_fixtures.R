@@ -7,7 +7,8 @@
 #   Rscript tests/fixtures/make_fixtures.R path/to/gosset
 #
 # The argument is a clone of https://github.com/AgrDataSci/gosset, for the
-# CHIRPS data of vignette 1 (vignettes/nicabean_chirps.rda).
+# CHIRPS data of vignette 1 (vignettes/nicabean_chirps.rda). Install gosset
+# from that clone so the reference matches its commit, recorded in `meta`.
 
 suppressPackageStartupMessages({
   library(gosset)
@@ -139,11 +140,12 @@ write.csv(airquality, "tests/fixtures/airquality.csv", row.names = FALSE)
 out$cv_gnm = df(cvg$raw$estimators)
 out$cv_gnm_coeffs = df(cvg$coeffs)
 
-# Held-out estimators computed correctly, for the fixes in pygosset:
-# the model fitted on the training folds is evaluated on the test fold
-# (gosset 2.0.1 refits GLMs on the test fold, as .refit_glm misspells
-# `constrain`), and the null log-likelihood of trees is that of the test
-# fold (gosset 2.0.1 takes it from the training data).
+# Held-out estimators computed independently of gosset, as a check that
+# does not take gosset as ground truth: the model fitted on the training
+# folds is evaluated on the test fold with glm() and dpois(), and the null
+# log-likelihood of trees is that of the test fold. gosset 2.0.1 refitted
+# GLMs on the test fold and took the null log-likelihood of trees from the
+# training data (AgrDataSci/gosset#48, fixed in #49).
 heldout = function(LL, LLNull, df, n) {
   cbind(data.frame(AIC = -2 * LL + 2 * df, deviance = -2 * LL),
         gosset:::.getpseudoR2(LLNull, LL, n))
@@ -186,10 +188,9 @@ out$akaike = df(akaike_weights(c(100, 102, 98.5, 110)))
 out$pseudoR2_beans = df(pseudoR2(pltree(Gb ~ maxTN, data = db, minsize = 100)))
 
 # btpermute: deviances of the first step ------------------------------------
-# gosset 2.0.1 builds `items` from unique(contests$Item1), which misses items
-# that never appear as player1 and indexes it by the player codes, so its
-# models drop contests. The reference here is BradleyTerry2::BTm with the
-# item effects indexed correctly, which the Python port reproduces.
+# Computed with BradleyTerry2::BTm directly, with the item effects indexed
+# by the factor levels as gosset does since #49 (gosset 2.0.1 built them
+# from unique(contests$Item1) and dropped contests).
 suppressPackageStartupMessages(library(BradleyTerry2))
 data("kenyachoice", package = "gosset")
 co = kenyachoice$contests
@@ -208,6 +209,58 @@ m0 = BTm(outcome = cbind(Win1, Win2), player1 = Item1, player2 = Item2, formula 
          refcat = lv[1], data = dat)
 out$bt_items_only = list(coef = unname(coef(m0)), deviance = deviance(m0), aic = AIC(m0),
                          null = m0$null.deviance)
+
+
+# random draws with a seed: R's generator, reproduced in pygosset/_rrng.py --
+seeded = list()
+Rps = matrix(c(1, 2, 0, 0, 4, 1, 0, 3, 2, 1, 0, 3, 1, 2, 0, 0, 2, 1, 0, 0, 1, 0, 0, 2),
+             nrow = 6, byrow = TRUE, dimnames = list(NULL, c("apple", "banana", "orange", "pear")))
+P = pseudo_rank(Rps)
+seeded$pseudo_rank = list(matrix = unname(unclass(P)[, ]),
+                          coef = unname(coef(PlackettLuce(P))))
+data("breadwheat", package = "gosset")
+xb = rank_tricot(breadwheat, items = paste0("variety_", letters[1:3]),
+                 input = c("yield_best", "yield_worst"), validate.rankings = TRUE)
+yb = rank_tricot(breadwheat, items = paste0("variety_", letters[1:3]),
+                 input = c("overall_best", "overall_worst"), validate.rankings = TRUE)
+seeded$kendall_bootstrap = kendallTau_bootstrap(xb, yb, nboot = 25, seed = 77)
+set.seed(42)
+xk = round(rnorm(60), 6)
+yk = round(rnorm(60), 6)
+sk = rep(c("Group1", "Group2", "Group3"), length.out = 60)
+set.seed(7)
+seeded$kendall_permute = list(x = xk, y = yk, split = sk,
+                              result = df(kendallTau_permute(xk, yk, sk, n.permutations = 40)))
+mod_bw = PlackettLuce(rank_tricot(breadwheat, items = c("variety_a", "variety_b", "variety_c"),
+                                  input = c("overall_best", "overall_worst"), group = FALSE))
+seeded$resample = df(resample(mod_bw, log = FALSE, seed = 1526))
+cv_seed = suppressMessages(crossvalidation(Gb ~ maxTN, data = db, k = 3, seed = 1,
+                                           minsize = 100))
+seeded$cv_folds = cv_seed$raw$folds
+seeded$cv_estimators = df(cv_seed$raw$estimators)
+data("kenyachoice", package = "gosset")
+bt = suppressMessages(suppressWarnings(btpermute(kenyachoice$contests, kenyachoice$predictors,
+                                                 n.iterations = 3, seed = 1)))
+seeded$btpermute = list(selected = bt$selected, formula = deparse(bt$formula, width.cutoff = 500),
+                        coef = unname(coef(bt$model)))
+set.seed(7)
+noise = data.frame(n1 = round(runif(nrow(kenyachoice$predictors)), 4),
+                   n2 = round(runif(nrow(kenyachoice$predictors)), 4))
+bt0 = suppressMessages(suppressWarnings(btpermute(kenyachoice$contests, noise, n.iterations = 5,
+                                                  seed = 2)))
+seeded$btpermute_noise = list(noise = noise, selected = as.character(bt0$selected),
+                              formula = deparse(bt0$formula), coef = unname(coef(bt0$model)))
+out$seeded = seeded
+
+# regret of a tree without bootstrap (errored in gosset 2.0.1, fixed in #49)
+tree_b = pltree(Gb ~ maxTN, data = db, minsize = 100)
+out$regret_nobootstrap = df(regret(tree_b, bootstrap = FALSE))
+
+sha = tryCatch(system2("git", c("-C", gosset_src, "rev-parse", "HEAD"), stdout = TRUE),
+               error = function(e) NA_character_)
+out$meta = list(gosset = as.character(packageVersion("gosset")), gosset_commit = sha,
+                PlackettLuce = as.character(packageVersion("PlackettLuce")),
+                R = paste(R.version$major, R.version$minor, sep = "."))
 
 writeLines(toJSON(out, digits = NA, auto_unbox = TRUE, na = "null", pretty = TRUE),
            "tests/fixtures/r_reference.json")
