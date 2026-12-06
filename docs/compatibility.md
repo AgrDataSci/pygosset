@@ -25,7 +25,7 @@ Compared with the v2.0.1 release, results change where #49 changed them in R: he
 | `pseudo_rank()` | Verified, exact | same rankings as R, by R's generator with gosset's fixed seed |
 | `kendallTau()`, `kendallW()` | Verified, 1e-6 | |
 | `kendallTau_bootstrap()` | Verified, 1e-12 with `seed` | R's generator |
-| `kendallTau_permute()` | Verified with `seed`, one deliberate difference | `seed` gives the permutations of `set.seed(seed)` before the call in R; see below |
+| `kendallTau_permute()` | Verified with `seed` | `seed` gives the permutations of `set.seed(seed)` before the call in R; ties counted as in gosset after #51, see below |
 | `likelihood_ratio()`, `anova()` | Verified, 1e-6 | |
 | `pseudoR2()`, `akaike_weights()` | Verified, 1e-6 | in-sample and on new data |
 | `crossvalidation()` | Verified, 1e-4 | given folds, and random folds with `seed`; trees and Poisson GLMs; see below for gaussian |
@@ -37,14 +37,16 @@ Compared with the v2.0.1 release, results change where #49 changed them in R: he
 | `worth_map()`, `worth_bar()`, `compare()` | Ported, run in the vignette tests | matplotlib instead of ggplot2, so the pictures differ; `compare()` values are verified |
 | `AIC()`, `deviance()`, `pseudoR2()` for `bttree` | Not ported | psychotree's `bttree` has no Python port; use `pltree()` |
 
-## Deliberate differences
+## Cases fixed in gosset after the reference commit
 
-| Case | gosset | pygosset | Why |
-|---|---|---|---|
-| Held-out log-likelihood of gaussian, Gamma and inverse gaussian GLMs | dispersion re-estimated from the residuals of the new data | dispersion of the training fit | a held-out likelihood evaluates the fitted model, dispersion included; re-estimating it on the test fold is optimistic. Poisson and binomial agree. With `Temp ~ Wind` on airquality, AIC per fold differs by 1 to 2.5 |
-| `kendallTau_permute()` when a permuted difference equals the observed one | dropped if it rounds below the observed value | counted, with a tolerance of 1e-12 | the test is `>=`; tau takes discrete values, so exact ties are common |
+The fixtures come from gosset master at f1b1520. Two behaviours of that commit were bugs, reported in [AgrDataSci/gosset#50](https://github.com/AgrDataSci/gosset/issues/50) and fixed in [AgrDataSci/gosset#51](https://github.com/AgrDataSci/gosset/pull/51). pygosset follows the fix.
 
-Both are reported in [AgrDataSci/gosset#50](https://github.com/AgrDataSci/gosset/issues/50), with a bug that stops `btpermute()` in R when `predictors` has one column. pygosset handles one column.
+| Case | gosset at f1b1520 | pygosset and gosset after #51 |
+|---|---|---|
+| Held-out log-likelihood of gaussian, Gamma and inverse gaussian GLMs | dispersion re-estimated from the residuals of the new data | dispersion of the training fit, a held-out predictive likelihood. Poisson and binomial were never affected. With `Temp ~ Wind` on airquality, AIC per fold differs by 1 to 2.5 between the two |
+| `kendallTau_permute()` when a permuted difference equals the observed one | dropped if it rounds below the observed value | counted, as `>=` asks; tau takes discrete values, so exact ties are common |
+
+Against gosset after #51, held-out gaussian AIC agrees to 1e-10. Gamma and inverse gaussian agree to 1e-8 when gnm runs to full convergence; with its defaults gnm stops early and the values differ by 1e-4. The same fix lets `btpermute()` run in R with a single predictor, as it always did in pygosset.
 
 ## Random numbers
 

@@ -239,9 +239,9 @@ class _GLMWrapper:
         gosset 2.0.1 refitted the model on the new data, because it
         misspelled ``constrain``. gosset (since #49) and this port evaluate
         the fitted model on the new data. For families with a dispersion
-        parameter (gaussian, Gamma, inverse gaussian) this port keeps the
-        dispersion of the training fit, a held-out predictive likelihood,
-        while gosset estimates it from the residuals of the new data.
+        parameter (gaussian, Gamma, inverse gaussian) both keep the
+        dispersion of the training fit (gosset since #51), a held-out
+        predictive likelihood.
         """
         if newdata is None:
             return float(self.res.aic)
