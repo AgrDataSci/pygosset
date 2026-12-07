@@ -69,9 +69,7 @@ All 27 exported functions of gosset 2.0.1 are ported.
 - Plots use matplotlib, with RdBu for log-worths, instead of ggplot2.
 - With a seed, `pseudo_rank`, `crossvalidation` folds, `btpermute`, `kendallTau_bootstrap`, `kendallTau_permute` and `resample` folds draw from R's generator and reproduce R exactly. Without a seed, and for the Bayesian bootstraps of `regret` and `resample`, draws come from NumPy.
 - Generalised linear models in `crossvalidation` use statsmodels instead of gnm.
-- Two behaviours differ from gosset on purpose, see [docs/compatibility.md](docs/compatibility.md).
-  - Held-out log-likelihoods of gaussian, Gamma and inverse gaussian GLMs keep the dispersion of the training fit. gosset estimates it from the new data.
-  - `kendallTau_permute` counts permuted differences that equal the observed one, as `>=` asks. gosset drops those that round below it.
+- Held-out log-likelihoods of gaussian, Gamma and inverse gaussian GLMs keep the dispersion of the training fit, and `kendallTau_permute` counts permuted differences that equal the observed one. Both follow gosset after [AgrDataSci/gosset#51](https://github.com/AgrDataSci/gosset/pull/51), which fixed them; the reference commit of the fixtures predates it (see [docs/compatibility.md](docs/compatibility.md)).
 
 ## Validation
 
@@ -84,4 +82,4 @@ pytest
 
 ## Licence
 
-MIT, as the R package gosset.
+MIT, as the R package gosset. Copyright International Plant Genetic Resources Institute (IPGRI) and Kauê de Sousa.
