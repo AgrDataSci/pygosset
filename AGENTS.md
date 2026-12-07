@@ -23,7 +23,9 @@ climate covariates from pyclimatrends.
   against a correct R computation and say so in the docstring.
 - Tests mirror `tests/testthat` of the R package, one Python file per R
   file. Keep the test names close to the R ones.
-- The code is MIT, as the R package.
+- The code is MIT, as the R package. The copyright line names the
+  International Plant Genetic Resources Institute (IPGRI) and Kauê de
+  Sousa. Keep it in LICENSE and the README.
 - Charts use ColorBrewer palettes, RdBu for diverging, YlGnBu for
   sequential and Set1 for qualitative.
 - Write maniva and tricot in lowercase, always, also at the start of a

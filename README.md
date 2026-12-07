@@ -82,4 +82,4 @@ pytest
 
 ## Licence
 
-MIT, as the R package gosset.
+MIT, as the R package gosset. Copyright International Plant Genetic Resources Institute (IPGRI) and Kauê de Sousa.
