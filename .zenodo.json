@@ -1,0 +1,51 @@
+{
+  "title": "pygosset. Tools for data analysis in experimental agriculture in Python",
+  "upload_type": "software",
+  "version": "2.0.1.0",
+  "description": "<p>A Python port of the R package gosset 2.0.1 by Kauê de Sousa, David Brown, Jonathan Steinke and Jacob van Etten. It mirrors the functions, arguments, defaults and results of the R package and is tested against values computed in R. Known differences are listed in docs/compatibility.md and R counterparts in docs/r-to-python.md. Please cite the R package, which this software ports, together with this software.</p><p>Part of the analysis layer of maniva, an open commons for agricultural research (<a href=\"https://doi.org/10.5281/zenodo.24011051\">10.5281/zenodo.24011051</a>), for people and AI assistants that cannot run R. Repository: <a href=\"https://github.com/AgrDataSci/pygosset\">github.com/AgrDataSci/pygosset</a>.</p>",
+  "creators": [
+    {
+      "name": "de Sousa, Kauê",
+      "affiliation": "Bioversity International",
+      "orcid": "0000-0002-7571-7845"
+    }
+  ],
+  "license": "mit",
+  "access_right": "open",
+  "language": "eng",
+  "keywords": [
+    "tricot",
+    "rankings",
+    "Plackett-Luce",
+    "on-farm trials",
+    "maniva",
+    "Python"
+  ],
+  "notes": "Funding: CGIAR Digital Transformation Accelerator, package AI Phenotyping Recommender for Late-Stage Breeding (Alliance_DTA_02PhenoRecommender), Deliverable 4.",
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/AgrDataSci/pygosset",
+      "relation": "isSupplementTo",
+      "scheme": "url",
+      "resource_type": "software"
+    },
+    {
+      "identifier": "10.5281/zenodo.24011051",
+      "relation": "isPartOf",
+      "scheme": "doi",
+      "resource_type": "software"
+    },
+    {
+      "identifier": "10.1016/j.softx.2023.101402",
+      "relation": "isDerivedFrom",
+      "scheme": "doi",
+      "resource_type": "publication-article"
+    },
+    {
+      "identifier": "https://github.com/AgrDataSci/gosset",
+      "relation": "isDerivedFrom",
+      "scheme": "url",
+      "resource_type": "software"
+    }
+  ]
+}
