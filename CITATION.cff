@@ -4,6 +4,7 @@ title: "pygosset: tools for data analysis in experimental agriculture in Python"
 version: 2.0.1.0
 license: MIT
 repository-code: "https://github.com/AgrDataSci/pygosset"
+doi: "10.5281/zenodo.25199923"
 authors:
   - family-names: de Sousa
     given-names: Kauê

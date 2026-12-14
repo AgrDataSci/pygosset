@@ -1,6 +1,7 @@
 # pygosset
 
 <!-- badges: start -->
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25199923.svg)](https://doi.org/10.5281/zenodo.25199923)
 [![tests](https://github.com/AgrDataSci/pygosset/actions/workflows/tests.yml/badge.svg)](https://github.com/AgrDataSci/pygosset/actions/workflows/tests.yml)
 [![Project Status: WIP](https://www.repostatus.org/badges/latest/wip.svg)](https://www.repostatus.org/#wip)
 [![Lifecycle: experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
@@ -20,6 +21,10 @@ gosset is the work of **Kauê de Sousa, Jacob van Etten, David Brown, Jonathan S
 Models and trees come from [pyPlackettLuce](https://github.com/AgrDataSci/pyPlackettLuce), the port of PlackettLuce by Heather Turner, Ioannis Kosmidis, David Firth and Jacob van Etten. Climate covariates come from [pyclimatrends](https://github.com/AgrDataSci/pyclimatrends).
 
 pygosset is part of the analysis layer of [maniva](https://github.com/AgrDataSci/maniva), an open commons for agricultural research. It runs the tricot analyses of maniva in Python, for people and AI agents that cannot run R.
+
+Cite this port as
+
+> de Sousa, K. (2026). pygosset. Tools for data analysis in experimental agriculture in Python. Version 2.0.1.0. Zenodo. <https://doi.org/10.5281/zenodo.25199923>
 
 ## Install
 
